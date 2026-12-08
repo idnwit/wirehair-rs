@@ -215,8 +215,31 @@ pub struct SmallEncoder<'a, const K: usize> {
 }
 
 impl<'a, const K: usize> SmallEncoder<'a, K> {
-    pub fn new(source: &'a [u8], block_bytes: u32, lookup: &'static [u8]) -> Result<(Self, [u8; SMALL_PROFILE_BYTES]), SmallStatus> {
-        Self::create(source, block_bytes, lookup, true)
+    pub fn new(source: &[u8], block_bytes: u32, lookup: &'static [u8]) -> Result<(SmallEncoder<'static, K>, [u8; SMALL_PROFILE_BYTES]), SmallStatus> {
+        Self::create_owned(source, block_bytes, lookup)
+    }
+
+    fn create_owned(
+        source: &[u8],
+        block_bytes: u32,
+        _lookup: &'static [u8],
+    ) -> Result<(SmallEncoder<'static, K>, [u8; SMALL_PROFILE_BYTES]), SmallStatus> {
+        let shape = Shape { message: source.len() as u64, block: block_bytes };
+        if !dimensions::<K>(shape) {
+            return Err(SmallStatus::InvalidDimensions);
+        }
+        let tail = shape_tail::<K>(shape);
+        let block = block_bytes as usize;
+        let last_off = (K - 1) * block;
+        let padding = if tail as usize != block {
+            let mut p = vec![0u8; block];
+            p[..tail as usize].copy_from_slice(&source[last_off..last_off + tail as usize]);
+            Some(p)
+        } else {
+            None
+        };
+        let enc = SmallEncoder { shape, tail_bytes: tail, source: Source::Owned(source.to_vec()), padding };
+        Ok((enc, encode_profile::<K>(shape)))
     }
 
     pub fn new_borrowed(source: &'a [u8], block_bytes: u32, lookup: &'static [u8]) -> Result<(Self, [u8; SMALL_PROFILE_BYTES]), SmallStatus> {
@@ -306,6 +329,14 @@ pub struct SmallDecoder<const K: usize> {
 }
 
 impl<const K: usize> SmallDecoder<K> {
+    pub fn with_dimensions(
+        lookup: &'static [u8],
+        message_bytes: u64,
+        block_bytes: u32,
+    ) -> Result<Self, SmallStatus> {
+        Self::new(lookup, Shape { message: message_bytes, block: block_bytes })
+    }
+
     pub fn new(lookup: &'static [u8], shape: Shape) -> Result<Self, SmallStatus> {
         if !dimensions::<K>(shape) {
             return Err(SmallStatus::InvalidDimensions);

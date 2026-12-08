@@ -9,3 +9,4 @@ pub mod solve;
 pub mod precode_encode;
 pub mod precode_decode;
 pub mod codec;
+pub mod profile;
