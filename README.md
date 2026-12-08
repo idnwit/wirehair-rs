@@ -15,6 +15,16 @@ better performance.
 | Small codecs (`WirehairSmall*`) K3/K5/K8 core | Done — verified byte-identical |
 | K6 codec (`WirehairK6*`) | Done — verified byte-identical |
 
+### Tests
+
+`cargo test --release` runs `tests/roundtrip.rs`: encode→decode roundtrips
+for WH1, WH2/V2 (certified profile + lossy feeds), Small K3/K5/K8, and K6.
+
+Byte-identical wire compatibility with the C reference (`catid/wirehair`)
+was verified with external cross-check harnesses comparing encoded blocks,
+serialized profiles, and recovered messages byte-for-byte across a matrix of
+message sizes and block sizes (see git history for details).
+
 ### WH1 verification
 
 Encoder output was diffed block-by-block against the C reference
