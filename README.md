@@ -39,8 +39,27 @@ including N=2, partial final blocks, and 1 MB messages — with **zero
 differences**. Decode is fully interoperable in both directions, including
 recovery-only decode (no systematic blocks received).
 
-Early benchmarks (N=715, 1400-byte blocks): decode ~23% faster than C,
-encode ~37% slower — optimization pass pending.
+### Performance (vs C reference, same machine)
+
+Encode-only throughput (encoder reused, all blocks encoded per iteration):
+
+| Message / block size | C | Rust | Speedup |
+|---|---|---|---|
+| 1 MB / 1400 B | 0.027 ms | 0.022 ms | **1.23x** |
+| 3.5 MB / 500 B | 0.104 ms | 0.085 ms | **1.22x** |
+| 156 KB / 2600 B | 0.010 ms | 0.010 ms | parity |
+| 20 MB / 1000 B | 0.992 ms | 0.959 ms | **1.03x** |
+
+Decode cycle (init + feed all blocks + recover, 1 MB / N=715):
+**0.69 ms Rust vs 1.15 ms C — ~40% faster.**
+
+Encoder *initialization* (one-time GE solve + recovery precompute) remains
+~15% behind C; it is dominated by multi-pass XOR over recovery blocks.
+
+Optimizations: fat LTO, `codegen-units=1`, `target-cpu=native`, AVX2
+GF(256) multiply kernels (`vpshufb` nibble tables in `src/gf256_simd.rs`),
+and fused single-pass `xor4set_mem` in the substitution and recovery
+encode paths.
 
 ## Usage
 
@@ -66,11 +85,17 @@ assert_eq!(out, message);
 ## Layout
 
 - `src/gf256.rs` — GF(2⁸) tables and ops (poly `0x14D`)
+- `src/gf256_simd.rs` — AVX2 kernels: GF multiply + fused XOR paths
 - `src/tools.rs` — PCG PRNG, peel/mix row iterators, seeds, deck shuffles
 - `src/tables.rs` — generated constant tables
 - `src/codec/` — WH1 codec: `peel`, `compress`, `ge`, `subst`, `api`
+- `src/v2/` — WH2 codec: seeds, policy, plan, peel, precode, solve,
+  precode encode/decode, serialized-profile public API (`wirehair_v2_*`)
+- `src/small.rs` — Small codec core (K3/K5/K8) + K3 public facade
+- `src/k6.rs` — K6 codec + `wirehair_k6_*` profile API
 - `src/wirehair.rs` — safe `Encoder`/`Decoder` API mirroring `wirehair.h`
-- `src/bin/rswh.rs` — CLI cross-check harness (matches the C test tool)
+- `src/bin/` — CLI harnesses: `rswh` (WH1), `v2wh`/`v2prof` (WH2),
+  `rk6`, `rsmall`, `bench`, `enconly`
 
 ## License
 
