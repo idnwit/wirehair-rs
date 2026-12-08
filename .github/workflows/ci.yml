@@ -1,0 +1,55 @@
+name: ci
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+
+jobs:
+  golden-vectors:
+    # Regenerate the golden fixtures with the reference C library and diff
+    # them against the committed copies. This proves the fixtures still match
+    # upstream catid/wirehair; tests/golden.rs then proves the Rust port
+    # matches the fixtures, transitively proving byte-identity with C.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Clone reference Wirehair C library
+        run: |
+          mkdir -p /tmp/wirehair-c && cd /tmp/wirehair-c
+          git init -q
+          git remote add origin https://github.com/catid/wirehair.git
+          git fetch -q --depth 1 origin c9f3d495ec30d7ea562af3c93f247e4bb1358069
+          git checkout -q FETCH_HEAD
+
+      - name: Build reference library
+        run: |
+          cmake -S /tmp/wirehair-c -B /tmp/wirehair-c/build -DCMAKE_BUILD_TYPE=Release
+          cmake --build /tmp/wirehair-c/build -j"$(nproc)"
+
+      - name: Build golden-vector generator
+        run: |
+          g++ -O2 -std=c++17 -I/tmp/wirehair-c/include \
+            tests/cross/gen_golden.cpp /tmp/wirehair-c/build/libwirehair.a \
+            -o /tmp/gen_golden
+
+      - name: Regenerate fixtures and diff
+        run: |
+          mkdir -p /tmp/fixtures-regen
+          /tmp/gen_golden /tmp/fixtures-regen
+          diff -r tests/fixtures /tmp/fixtures-regen
+
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build
+        run: cargo build --release --all-targets
+
+      - name: Test
+        run: cargo test --release

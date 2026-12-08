@@ -17,13 +17,19 @@ better performance.
 
 ### Tests
 
-`cargo test --release` runs `tests/roundtrip.rs`: encode→decode roundtrips
-for WH1, WH2/V2 (certified profile + lossy feeds), Small K3/K5/K8, and K6.
+`cargo test --release` runs:
 
-Byte-identical wire compatibility with the C reference (`catid/wirehair`)
-was verified with external cross-check harnesses comparing encoded blocks,
-serialized profiles, and recovered messages byte-for-byte across a matrix of
-message sizes and block sizes (see git history for details).
+- `tests/roundtrip.rs` — encode→decode roundtrips for WH1, WH2/V2
+  (certified profile + lossy feeds), Small K3/K5/K8, and K6.
+- `tests/golden.rs` — compares encoded blocks, serialized profiles, and
+  recovered messages **byte-for-byte** against golden fixtures generated
+  from the C reference (`catid/wirehair` @ `c9f3d49`).
+
+Fixtures live in `tests/fixtures/` and are produced by
+`tests/cross/gen_golden.cpp`. GitHub Actions (`.github/workflows/ci.yml`)
+rebuilds the pinned C library, regenerates the fixtures, diffs them against
+the committed copies, and runs `cargo test` — so byte-identity with upstream
+is enforced on every push.
 
 ### WH1 verification
 
