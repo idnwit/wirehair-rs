@@ -235,7 +235,7 @@ pub fn addset_multi_mem(vz: &mut [u8], srcs: &[&[u8]]) {
 }
 
 /// z[] = x[] * y   (vz may alias vx)
-pub fn mul_mem(vz: &mut [u8], vx: &[u8], y: u8) {
+pub fn mul_mem_scalar(vz: &mut [u8], vx: &[u8], y: u8) {
     if y == 0 {
         vz.fill(0);
         return;
@@ -251,7 +251,7 @@ pub fn mul_mem(vz: &mut [u8], vx: &[u8], y: u8) {
 }
 
 /// z[] += x[] * y
-pub fn muladd_mem(vz: &mut [u8], y: u8, vx: &[u8]) {
+pub fn muladd_mem_scalar(vz: &mut [u8], y: u8, vx: &[u8]) {
     if y == 0 {
         return;
     }
@@ -356,5 +356,52 @@ mod tests {
             }
             r as u8
         });
+    }
+}
+
+/// z[] = x[] * y  — dispatches to AVX2 kernel when available.
+#[inline]
+pub fn mul_mem(vz: &mut [u8], vx: &[u8], y: u8) {
+    if y != 0 && y != 1 {
+        #[cfg(target_arch = "x86_64")]
+        {
+            if std::arch::is_x86_feature_detected!("avx2") {
+                unsafe { crate::gf256_simd::mul_mem_dispatch(vz, y, vx) };
+                return;
+            }
+        }
+    }
+    mul_mem_scalar(vz, vx, y);
+}
+
+/// z[] += x[] * y — dispatches to AVX2 kernel when available.
+#[inline]
+pub fn muladd_mem(vz: &mut [u8], y: u8, vx: &[u8]) {
+    if y != 0 && y != 1 {
+        #[cfg(target_arch = "x86_64")]
+        {
+            if std::arch::is_x86_feature_detected!("avx2") {
+                unsafe { crate::gf256_simd::muladd_mem(vz, y, vx) };
+                return;
+            }
+        }
+    }
+    muladd_mem_scalar(vz, y, vx);
+}
+
+
+/// z[] = a[] ^ b[] ^ c[] ^ d[] — fused single-pass XOR (AVX2 dispatch).
+#[inline]
+pub fn xor4set_mem(vz: &mut [u8], a: &[u8], b: &[u8], c: &[u8], d: &[u8]) {
+    debug_assert_eq!(vz.len(), a.len());
+    #[cfg(target_arch = "x86_64")]
+    {
+        if std::arch::is_x86_feature_detected!("avx2") && vz.len() >= 128 {
+            unsafe { crate::gf256_simd::xor4set_mem(vz, a, b, c, d) };
+            return;
+        }
+    }
+    for i in 0..vz.len() {
+        vz[i] = a[i] ^ b[i] ^ c[i] ^ d[i];
     }
 }

@@ -432,40 +432,32 @@ impl Codec {
         let peel_0 = iter.get_column() as usize;
         let bb = self.block_bytes;
 
+        let mix1_src = self.rec_ptr(self.block_count as usize + mix.columns[1] as usize);
+        let mix2_src = self.rec_ptr(self.block_count as usize + mix.columns[2] as usize);
         unsafe {
             let data_out = block_out.as_mut_ptr();
             let first = self.rec_ptr(peel_0);
             let mix0_src = self.rec_ptr(self.block_count as usize + mix.columns[0] as usize);
-
-            if iter.iterate() {
-                let peel_1 = iter.get_column() as usize;
-                gf256::addset_mem(
-                    smut(data_out, copy_bytes),
-                    sref(first, copy_bytes),
-                    sref(self.rec_ptr(peel_1), copy_bytes),
-                );
-                while iter.iterate() {
-                    let peel_x = iter.get_column() as usize;
-                    let src = self.rec_ptr(peel_x);
-                    gf256::add_mem(smut(data_out, copy_bytes), sref(src, copy_bytes));
-                }
-                let m0 = self.rec_ptr(self.block_count as usize + mix.columns[0] as usize);
-                gf256::add_mem(smut(data_out, copy_bytes), sref(m0, copy_bytes));
-            } else {
-                gf256::addset_mem(
-                    smut(data_out, copy_bytes),
-                    sref(first, copy_bytes),
-                    sref(mix0_src, copy_bytes),
-                );
-            }
-
-            let mix1_src = self.rec_ptr(self.block_count as usize + mix.columns[1] as usize);
-            let mix2_src = self.rec_ptr(self.block_count as usize + mix.columns[2] as usize);
-            gf256::add2_mem(
+            gf256::xor4set_mem(
                 smut(data_out, copy_bytes),
+                sref(first, copy_bytes),
+                sref(mix0_src, copy_bytes),
                 sref(mix1_src, copy_bytes),
                 sref(mix2_src, copy_bytes),
             );
+
+            // Remaining peel columns (peel_0 already folded into xor4set).
+            let mut iter2 = PeelRowIterator::new(&params, self.block_count, self.block_next_prime);
+            if iter2.iterate() {
+                loop {
+                    let peel_x = iter2.get_column() as usize;
+                    let src = self.rec_ptr(peel_x);
+                    gf256::add_mem(smut(data_out, copy_bytes), sref(src, copy_bytes));
+                    if !iter2.iterate() {
+                        break;
+                    }
+                }
+            }
         }
 
         copy_bytes as u32

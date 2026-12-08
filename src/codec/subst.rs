@@ -785,8 +785,16 @@ impl Codec {
                 let mix = RowMixIterator::new(&params, mix_count, mix_next_prime);
                 let src = self.rec_ptr(block_count as usize + mix.columns[0] as usize);
 
+                let src0 = self.rec_ptr(block_count as usize + mix.columns[1] as usize);
+                let src1 = self.rec_ptr(block_count as usize + mix.columns[2] as usize);
                 if row_i as usize != block_count as usize - 1 {
-                    gf256::addset_mem(smut(dest, bb), sref(src, bb), sref(input_src, bb));
+                    gf256::xor4set_mem(
+                        smut(dest, bb),
+                        sref(src, bb),
+                        sref(input_src, bb),
+                        sref(src0, bb),
+                        sref(src1, bb),
+                    );
                 } else {
                     gf256::addset_mem(
                         smut(dest, input_final),
@@ -798,11 +806,8 @@ impl Codec {
                         dest.add(input_final),
                         bb - input_final,
                     );
+                    gf256::add2_mem(smut(dest, bb), sref(src0, bb), sref(src1, bb));
                 }
-
-                let src0 = self.rec_ptr(block_count as usize + mix.columns[1] as usize);
-                let src1 = self.rec_ptr(block_count as usize + mix.columns[2] as usize);
-                gf256::add2_mem(smut(dest, bb), sref(src0, bb), sref(src1, bb));
 
                 if params.peel_count >= 2 {
                     let mut iter = PeelRowIterator::new(&params, block_count, block_next_prime);
