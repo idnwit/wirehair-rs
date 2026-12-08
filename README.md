@@ -11,9 +11,9 @@ better performance.
 | GF(256) arithmetic (`gf256`) | Done |
 | Tools layer (PCG PRNG, row iterators, seeds, shuffles) | Done |
 | WH1 core codec (`WirehairCodec.cpp`) | Done — verified byte-identical |
-| WH2 codec (`codec/WirehairV2*`) | In progress |
-| Small codecs (`WirehairSmall*`) | Planned |
-| K6 codec (`WirehairK6*`) | Planned |
+| WH2 codec (`WirehairV2*`) incl. serialized-profile API | Done — verified byte-identical |
+| Small codecs (`WirehairSmall*`) K3/K5/K8 core | Done — verified byte-identical |
+| K6 codec (`WirehairK6*`) | Done — verified byte-identical |
 
 ### WH1 verification
 
