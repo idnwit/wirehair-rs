@@ -26,7 +26,7 @@ jobs:
       - name: Build reference library
         run: |
           cmake -S /tmp/wirehair-c -B /tmp/wirehair-c/build -DCMAKE_BUILD_TYPE=Release
-          cmake --build /tmp/wirehair-c/build -j"$(nproc)"
+          cmake --build /tmp/wirehair-c/build --target wirehair -j"$(nproc)"
 
       - name: Build golden-vector generator
         run: |
