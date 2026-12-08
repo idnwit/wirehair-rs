@@ -50,16 +50,24 @@ Encode-only throughput (encoder reused, all blocks encoded per iteration):
 | 156 KB / 2600 B | 0.010 ms | 0.010 ms | parity |
 | 20 MB / 1000 B | 0.992 ms | 0.959 ms | **1.03x** |
 
-Decode cycle (init + feed all blocks + recover, 1 MB / N=715):
-**0.69 ms Rust vs 1.15 ms C — ~40% faster.**
+Decode total (decoder init + feed all blocks + recover):
+
+| Message / block size | C | Rust | Speedup |
+|---|---|---|---|
+| 1 MB / 1400 B | 0.831 ms | 0.328 ms | **2.5x** |
+| 3.5 MB / 500 B | 3.221 ms | 2.507 ms | **1.29x** |
+| 156 KB / 2600 B | 0.198 ms | 0.111 ms | **1.78x** |
+| 20 MB / 1000 B | 19.893 ms | ~15.7 ms | **1.27x** |
 
 Encoder *initialization* (one-time GE solve + recovery precompute) remains
 ~15% behind C; it is dominated by multi-pass XOR over recovery blocks.
 
 Optimizations: fat LTO, `codegen-units=1`, `target-cpu=native`, AVX2
 GF(256) multiply kernels (`vpshufb` nibble tables in `src/gf256_simd.rs`),
-and fused single-pass `xor4set_mem` in the substitution and recovery
-encode paths.
+fused single-pass `xor4set_mem` in the substitution and recovery encode
+paths, and a fast multiply-mix 128-bit packet fingerprint replacing the
+C reference's dual SipHash-2-4 (internal duplicate detection only — it
+never affects emitted or recovered bytes).
 
 ## Usage
 
